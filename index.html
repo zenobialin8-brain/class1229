@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>從雙星軌道運動反推恆星質量｜115 學年度竹北高中物理科科展</title>
+<meta name="description" content="以牛頓力學、克卜勒第三定律與 Python 數值模擬，從雙星軌道參數反推恆星總質量，並分析觀測誤差的傳遞。新竹縣立竹北高級中等學校 115 學年度校內科學展覽會。">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="masthead">
+  <div class="wrap">
+    <p class="kicker">新竹縣立竹北高級中等學校　115 學年度校內科學展覽會　物理科</p>
+    <h1>從雙星軌道運動反推恆星質量</h1>
+    <p class="subtitle">以 Python 進行雙星軌道數值模擬與觀測誤差分析</p>
+    <ul class="meta-row">
+      <li><strong>組員</strong>　廖品芊、林楚淼、劉宥德</li>
+      <li><strong>科別</strong>　物理科</li>
+      <li><strong>關鍵字</strong>　雙星運動、克卜勒第三運動定律、觀測誤差</li>
+    </ul>
+    <p class="abstract">
+      雙星的軌道週期 <b>P</b> 與相對半長軸 <b>a</b> 可以直接換算兩顆恆星的總質量，這是天文學家「不用把恆星放上天平」也能稱重的方法。本作品以牛頓萬有引力重新推導 <b>M<sub>1</sub>+M<sub>2</sub> = 4π²a³/GP²</b>，用 Velocity Verlet 法在 Python 中模擬雙星繞質心的運動，再以五組 SIMBAD 可查的目視雙星檢驗公式，最後用蒙地卡羅法量化 <b>a</b> 與 <b>P</b> 的測量誤差如何被 <b>a³</b> 放大成質量誤差。
+    </p>
+  </div>
+</header>
+
+<nav class="nav" aria-label="章節導覽">
+  <div class="wrap nav-inner">
+    <a href="#theory"><span class="nav-num">01</span>理論推導</a>
+    <a href="#simulator"><span class="nav-num">02</span>軌道模擬</a>
+    <a href="#error"><span class="nav-num">03</span>誤差傳遞</a>
+    <a href="#catalog"><span class="nav-num">04</span>觀測對照</a>
+    <a href="#code"><span class="nav-num">05</span>Python 原始碼</a>
+  </div>
+</nav>
+
+<main>
+
+<!-- ======================================================================
+     01 研究背景與理論推導
+     ====================================================================== -->
+<section id="theory">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-num">01</div>
+      <div>
+        <h2>研究背景與理論推導</h2>
+        <p class="sec-sub">從萬有引力到雙星質量公式：一條可以逐行檢查的推導鏈</p>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <p class="lead">
+          雙星系統中，兩顆恆星互相吸引、繞著共同質心運動。觀測者量到的是相對軌道的週期與大小，而質量就藏在這兩個量裡。以下五步是本研究使用的推導，也是網頁後續所有計算的依據。
+        </p>
+
+        <div class="steps">
+          <div class="step">
+            <div class="step-num">1.1</div>
+            <div>
+              <h3>萬有引力與兩體問題</h3>
+              <p>兩星之間的引力大小為 <em>F</em> = <em>GM</em><sub>1</sub><em>M</em><sub>2</sub>/<em>r</em>²。以相對位置 <em><b>r</b></em> = <em><b>r</b></em><sub>2</sub> − <em><b>r</b></em><sub>1</sub> 改寫後，兩體問題化為等效的單體問題，等效質量為約化質量 μ = <em>M</em><sub>1</sub><em>M</em><sub>2</sub>/(<em>M</em><sub>1</sub>+<em>M</em><sub>2</sub>)。質心則固定不動：<em>M</em><sub>1</sub><em><b>r</b></em><sub>1</sub> + <em>M</em><sub>2</sub><em><b>r</b></em><sub>2</sub> = 0。</p>
+            </div>
+          </div>
+
+          <div class="step">
+            <div class="step-num">1.2</div>
+            <div>
+              <h3>角動量守恆與比內公式</h3>
+              <p>重力是中心力，力矩為零，因此角動量守恆：<em>h</em> = <em>r</em>²θ̇ = 常數。令 <em>u</em> = 1/<em>r</em>，把時間微分改寫成對 θ 的微分，可得比內公式（Binet equation）：</p>
+              <div class="eq">
+                <span class="frac"><span>d²<em>u</em></span><span>dθ²</span></span>
+                <span class="op">+</span> <em>u</em>
+                <span class="op">=</span>
+                <span class="frac"><span><em>GM</em></span><span><em>h</em>²</span></span>
+                <span class="eq-note">M = M<sub>1</sub>+M<sub>2</sub></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="step">
+            <div class="step-num">1.3</div>
+            <div>
+              <h3>橢圓軌道的解</h3>
+              <p>上式的通解為 <em>u</em> = (<em>GM</em>/<em>h</em>²)(1 + <em>e</em> cos θ)，也就是圓錐曲線。雙星為束縛系統（<em>e</em> &lt; 1），軌道是焦點在質心的橢圓：</p>
+              <div class="eq">
+                <em>r</em> <span class="op">=</span>
+                <span class="frac"><span><em>p</em></span><span>1 + <em>e</em> cos θ</span></span>
+                <span class="op">,</span>
+                <em>p</em> <span class="op">=</span>
+                <span class="frac"><span><em>h</em>²</span><span><em>GM</em></span></span>
+                <span class="op">,</span>
+                <em>b</em> <span class="op">=</span> √(<em>ap</em>)
+              </div>
+              <p style="margin-top:8px">其中 <em>p</em> 為半焦弦、<em>b</em> 為半短軸、<em>e</em> = <em>c</em>/<em>a</em> 為偏心率。</p>
+            </div>
+          </div>
+
+          <div class="step">
+            <div class="step-num">1.4</div>
+            <div>
+              <h3>克卜勒第二定律與週期</h3>
+              <p>面積速率 <em>dA</em>/<em>dt</em> = <em>h</em>/2 為常數（克卜勒第二定律）。橢圓面積 π<em>ab</em> 在一個週期 <em>P</em> 內掃完，所以 <em>P</em> = 2π<em>ab</em>/<em>h</em>。代入 <em>b</em>² = <em>ap</em> 與 <em>p</em> = <em>h</em>²/(<em>GM</em>) 消去 <em>h</em>，得到克卜勒第三定律：</p>
+              <div class="eq">
+                <em>P</em>² <span class="op">=</span>
+                <span class="frac"><span>4π²<em>a</em>³</span><span><em>GM</em></span></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="step">
+            <div class="step-num">1.5</div>
+            <div>
+              <h3>雙星總質量公式</h3>
+              <p>把 <em>M</em> 移項，就得到本研究的主公式。配合質心關係 <em>a</em><sub>1</sub>/<em>a</em><sub>2</sub> = <em>M</em><sub>2</sub>/<em>M</em><sub>1</sub>，還能拆出兩顆星的個別質量。天文文獻中的「動態質量」正是由這條式子（加上傾角與徑向速度的修正）反推而來。</p>
+              <div class="eq">
+                <em>M</em><sub>1</sub> + <em>M</em><sub>2</sub> <span class="op">=</span>
+                <span class="frac"><span>4π²<em>a</em>³</span><span><em>G P</em>²</span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="stack">
+        <figure>
+          <div class="fig-box">
+            <svg viewBox="0 0 560 380" role="img" aria-label="橢圓軌道幾何：焦點位於質心，標示半長軸 a、半短軸 b、焦距 c、半焦弦 p 與真近點角 θ">
+              <rect x="0" y="0" width="560" height="380" fill="#fffdf9"/>
+              <!-- 座標軸 -->
+              <line x1="40" y1="190" x2="530" y2="190" stroke="#d0d7de" stroke-width="1"/>
+              <line x1="282.2" y1="34" x2="282.2" y2="346" stroke="#d0d7de" stroke-width="1" stroke-dasharray="4 4"/>
+              <!-- 橢圓 -->
+              <ellipse cx="282.2" cy="190" rx="200" ry="150" fill="none" stroke="#1f2328" stroke-width="1.6"/>
+              <!-- 焦點與質心 -->
+              <circle cx="150" cy="190" r="3.2" fill="#1f2328"/>
+              <circle cx="414.4" cy="190" r="2.2" fill="#9aa4ad"/>
+              <!-- a -->
+              <line x1="282.2" y1="190" x2="482.2" y2="190" stroke="#1f4e79" stroke-width="3"/>
+              <text x="372" y="211" font-size="15" font-style="italic" fill="#1f4e79" font-family="Georgia, serif">a</text>
+              <!-- b -->
+              <line x1="282.2" y1="190" x2="282.2" y2="40" stroke="#1f4e79" stroke-width="1.2" stroke-dasharray="5 4"/>
+              <text x="292" y="112" font-size="15" font-style="italic" fill="#1f4e79" font-family="Georgia, serif">b</text>
+              <!-- c -->
+              <line x1="150" y1="190" x2="282.2" y2="190" stroke="#9c3b2e" stroke-width="1.2" stroke-dasharray="3 3"/>
+              <text x="206" y="183" font-size="14" font-style="italic" fill="#9c3b2e" font-family="Georgia, serif">c</text>
+              <!-- p -->
+              <line x1="150" y1="190" x2="150" y2="77.5" stroke="#2f5d3a" stroke-width="1.6"/>
+              <text x="158" y="104" font-size="14" font-style="italic" fill="#2f5d3a" font-family="Georgia, serif">p</text>
+              <!-- r 與 θ -->
+              <line x1="150" y1="190" x2="103.3" y2="123.2" stroke="#1f2328" stroke-width="1.4"/>
+              <text x="111" y="146" font-size="14" font-style="italic" fill="#1f2328" font-family="Georgia, serif">r</text>
+              <path d="M110,190 A40,40 0 0 1 127.1,157.2" fill="none" stroke="#9c3b2e" stroke-width="1.1"/>
+              <text x="131" y="178" font-size="13" font-style="italic" fill="#9c3b2e" font-family="Georgia, serif">θ</text>
+              <!-- 近星點與遠星點 -->
+              <line x1="82.2" y1="183" x2="82.2" y2="197" stroke="#1f2328" stroke-width="1"/>
+              <line x1="482.2" y1="183" x2="482.2" y2="197" stroke="#1f2328" stroke-width="1"/>
+              <text x="58" y="212" font-size="13" text-anchor="middle" fill="#4b5157" font-family="'Noto Sans CJK TC', sans-serif">近星點</text>
+              <text x="504" y="212" font-size="13" text-anchor="middle" fill="#4b5157" font-family="'Noto Sans CJK TC', sans-serif">遠星點</text>
+              <!-- 焦點標註 -->
+              <text x="150" y="254" font-size="13" text-anchor="middle" fill="#1f2328" font-family="'Noto Sans CJK TC', sans-serif">F（質心）</text>
+              <text x="414.4" y="236" font-size="12" text-anchor="middle" fill="#9aa4ad" font-family="'Noto Sans CJK TC', sans-serif">另一焦點</text>
+              <!-- 說明 -->
+              <text x="40" y="42" font-size="13" fill="#4b5157" font-family="'Noto Sans CJK TC', sans-serif">相對軌道（兩星間距 r 掃出的橢圓）</text>
+              <text x="40" y="360" font-size="11.5" fill="#7a8288" font-family="'Noto Sans CJK TC', sans-serif">示意圖：e = 0.66，實際比例因系統而異</text>
+            </svg>
+          </div>
+          <figcaption>
+            <span class="fig-id">Fig. 1</span>雙星相對軌道的幾何。質心位於橢圓的一個焦點 F，半長軸 a、半短軸 b、焦距 c 與半焦弦 p 滿足 b² = ap、c = ae。真近點角 θ 由近星點起算，r = p/(1+e cos θ)。兩顆恆星並不在這個橢圓上，而是各自沿著以質心為中心的相似橢圓運動，縮放比分別為 M<sub>2</sub>/(M<sub>1</sub>+M<sub>2</sub>) 與 M<sub>1</sub>/(M<sub>1</sub>+M<sub>2</sub>)。
+          </figcaption>
+        </figure>
+
+        <div class="check">
+          <div><b>本頁與作品說明書的對應</b></div>
+          <dl>
+            <dt>物理模型</dt><dd>參-一、參-三</dd>
+            <dt>觀測資料</dt><dd>參-二（SIMBAD）</dd>
+            <dt>數值模擬</dt><dd>參-四</dd>
+            <dt>實體模型對照</dt><dd>參-五（3D 列印）</dd>
+          </dl>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================================
+     02 互動式數值軌道模擬器
+     ====================================================================== -->
+<section id="simulator">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-num">02</div>
+      <div>
+        <h2>互動式數值軌道模擬器</h2>
+        <p class="sec-sub">Velocity Verlet 積分、質心標註與觀測投影；可與 3D 列印實體模型對照</p>
+      </div>
+    </div>
+
+    <p class="lead" style="margin-bottom:26px">
+      模擬器與 <span class="mono">python/orbit_sim.py</span> 使用同一組方程式、同一組單位（AU、年、M<sub>☉</sub>，G = 4π²）與同一個積分器。初始條件取在近星點，速度倍率 <em>k</em> = <em>v</em><sub>p</sub>/<em>v</em><sub>circ</sub>(<em>r</em><sub>p</sub>) 與偏心率滿足 <em>e</em> = <em>k</em>² − 1；<em>k</em> = 1 時為圓軌道。傾角 <em>i</em> 只影響投影，不影響動力學，用來呈現觀測者看到的「壓扁」軌道。
+    </p>
+
+    <div class="grid-sim">
+      <div>
+        <figure>
+          <div class="fig-box">
+            <canvas id="simCanvas" width="760" height="540" role="img" aria-label="雙星軌道即時模擬：顯示兩顆恆星、共同質心、軌跡與觀測投影"></canvas>
+          </div>
+          <figcaption>
+            <span class="fig-id">Fig. 2</span>雙星繞共同質心的即時軌跡。藍色為質量 <em>M</em><sub>1</sub> 的主星、磚紅為 <em>M</em><sub>2</sub>，十字標記為共同質心。灰色實線是兩星間距掃出的相對軌道（投影後），淺灰虛線是未投影的真實相對軌道，細點線則為兩星各自繞質心的軌道，縮放比分別為 <em>M</em><sub>2</sub>/<em>M</em> 與 <em>M</em><sub>1</sub>/<em>M</em>。星點大小僅示意，不代表真實半徑。
+          </figcaption>
+        </figure>
+
+        <div class="readouts" aria-live="polite">
+          <div class="readout"><span class="k">半長軸 a</span><span class="v" id="roA">—<small>AU</small></span></div>
+          <div class="readout"><span class="k">偏心率 e</span><span class="v" id="roE">—</span></div>
+          <div class="readout"><span class="k">週期 P</span><span class="v" id="roP">—<small>yr</small></span></div>
+          <div class="readout is-m1"><span class="k">ΔE / E₀</span><span class="v" id="roDE">—<small>ppm</small></span></div>
+          <div class="readout is-theory"><span class="k">ΔL / L₀</span><span class="v" id="roDL">—<small>ppm</small></span></div>
+          <div class="readout"><span class="k">目前分離 r</span><span class="v" id="roR">—<small>AU</small></span></div>
+        </div>
+      </div>
+
+      <aside>
+        <div class="panel">
+          <p class="panel-title">模擬參數</p>
+
+          <div class="ctrl is-m1">
+            <label for="rangeM1"><span class="sym">M₁</span>主星質量</label>
+            <output id="outM1" for="rangeM1">2.06</output>
+            <input type="range" id="rangeM1" min="0.20" max="3.00" step="0.01" value="2.063" aria-label="主星質量，單位太陽質量">
+            <p class="hint">0.20 – 3.00 M<sub>☉</sub></p>
+          </div>
+
+          <div class="ctrl is-m2">
+            <label for="rangeM2"><span class="sym">M₂</span>伴星質量</label>
+            <output id="outM2" for="rangeM2">1.02</output>
+            <input type="range" id="rangeM2" min="0.20" max="3.00" step="0.01" value="1.018" aria-label="伴星質量，單位太陽質量">
+            <p class="hint">0.20 – 3.00 M<sub>☉</sub></p>
+          </div>
+
+          <div class="ctrl">
+            <label for="rangeK"><span class="sym">k</span>初始速度倍率</label>
+            <output id="outK" for="rangeK">1.262</output>
+            <input type="range" id="rangeK" min="1.00" max="1.38" step="0.002" value="1.2617" aria-label="初始速度倍率，相對近星點的圓周速度">
+            <p class="hint">e = k² − 1；k = 1 為圓軌道</p>
+          </div>
+
+          <div class="ctrl">
+            <label for="rangeI"><span class="sym">i</span>軌道傾角</label>
+            <output id="outI" for="rangeI">45°</output>
+            <input type="range" id="rangeI" min="0" max="90" step="1" value="45" aria-label="軌道傾角，單位度">
+            <p class="hint">0° 正視；90° 側視（軌道壓成一直線）</p>
+          </div>
+
+          <div class="ctrl">
+            <label for="rangeDt">積分步長 Δt</label>
+            <output id="outDt" for="rangeDt">P/2000</output>
+            <input type="range" id="rangeDt" min="0" max="5" step="1" value="3" aria-label="每個軌道的積分步數">
+            <p class="hint">每圈步數愈多，能量漂移愈小（∝ Δt²）</p>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn is-on" id="btnPlay" type="button">暫停</button>
+            <button class="btn btn--ghost" id="btnReset" type="button">回到近星點</button>
+            <button class="btn btn--ghost" id="btnTrail" type="button">隱藏軌跡</button>
+          </div>
+        </div>
+
+        <div class="check" id="pyCheck" style="margin-top:16px">
+          <div><b>與 Python 輸出的交叉檢查</b></div>
+          <div id="pyCheckStatus">載入 data/simulation_results.json …</div>
+          <dl id="pyCheckList"></dl>
+        </div>
+      </aside>
+    </div>
+
+    <div class="figure-block">
+      <div class="grid-2">
+        <figure>
+          <div class="fig-box">
+            <canvas id="convCanvas" width="640" height="360" role="img" aria-label="能量漂移對積分步長的雙對數收斂圖"></canvas>
+          </div>
+          <figcaption>
+            <span class="fig-id">Fig. 3</span>步長收斂性。縱軸為三圈模擬中的最大能量相對漂移（ppm），橫軸為每圈步數，雙對數座標。資料由 <span class="mono">orbit_sim.py</span> 產生，擬合斜率為 <span id="convSlope">—</span>，與 Velocity Verlet 的二階收斂（理論斜率 2）相符；角動量漂移則始終維持在機器精度量級。
+          </figcaption>
+        </figure>
+
+        <div class="stack">
+          <div>
+            <h3>為什麼用 Velocity Verlet</h3>
+            <p class="note">
+              雙星問題有精確的能量與角動量守恆量，正好可以用來檢查積分器。Velocity Verlet 是辛積分法（symplectic integrator），每一步只用一次力計算，誤差為 O(Δt²)，且能量誤差在軌道間來回振盪而非單調累積；這對需要跑很多圈的軌道模擬很重要。
+            </p>
+          </div>
+          <div>
+            <h3>模擬器的邊界</h3>
+            <p class="note">
+              本模型只有兩體、沒有潮汐、恆星風、第三體或相對論修正，恆星也視為質點。它適合用來檢查「軌道參數如何對應到質量」，不適合預測數十億年後的演化。高偏心軌道在近星點速度變化劇烈，若步長不足，能量漂移會明顯上升，這在 Fig. 3 與模擬器的 ΔE 讀數中可以直接看到。
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================================
+     03 誤差傳遞與敏感度分析
+     ====================================================================== -->
+<section id="error">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-num">03</div>
+      <div>
+        <h2>Python 誤差傳遞與敏感度分析</h2>
+        <p class="sec-sub">對 P 與 a 加入常態測量誤差，觀察質量估算的分布、偏移與偏態</p>
+      </div>
+    </div>
+
+    <div class="grid-err">
+      <aside>
+        <div class="panel">
+          <p class="panel-title">蒙地卡羅設定</p>
+
+          <div class="ctrl" style="grid-template-columns:1fr">
+            <label for="selectSystem">觀測對象</label>
+            <select id="selectSystem" aria-label="選擇雙星系統"></select>
+          </div>
+
+          <div class="ctrl">
+            <label for="rangeSigmaA"><span class="sym">σ<sub>a</sub></span>半長軸誤差</label>
+            <output id="outSigmaA" for="rangeSigmaA">3.0 %</output>
+            <input type="range" id="rangeSigmaA" min="0" max="8" step="0.5" value="3" aria-label="半長軸相對誤差，單位百分比">
+          </div>
+
+          <div class="ctrl">
+            <label for="rangeSigmaP"><span class="sym">σ<sub>P</sub></span>週期誤差</label>
+            <output id="outSigmaP" for="rangeSigmaP">3.0 %</output>
+            <input type="range" id="rangeSigmaP" min="0" max="8" step="0.5" value="3" aria-label="週期相對誤差，單位百分比">
+          </div>
+
+          <div class="btn-row">
+            <button class="btn" id="btnRunMC" type="button">重新抽樣 N = 2000</button>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-top:16px">
+          <p class="panel-title">本次抽樣統計</p>
+          <div class="readouts" style="grid-template-columns:1fr 1fr;margin-top:0">
+            <div class="readout"><span class="k">平均值</span><span class="v" id="mcMean">—</span></div>
+            <div class="readout"><span class="k">標準差</span><span class="v" id="mcStd">—</span></div>
+            <div class="readout"><span class="k">相對標準差</span><span class="v" id="mcRel">—</span></div>
+            <div class="readout"><span class="k">偏態</span><span class="v" id="mcSkew">—</span></div>
+            <div class="readout"><span class="k">16 百分位</span><span class="v" id="mcP16">—</span></div>
+            <div class="readout"><span class="k">84 百分位</span><span class="v" id="mcP84">—</span></div>
+          </div>
+          <p class="note" style="margin-top:10px" id="mcNote"></p>
+        </div>
+      </aside>
+
+      <div class="charts">
+        <figure>
+          <div class="fig-box">
+            <canvas id="histCanvas" width="760" height="420" role="img" aria-label="質量估算的蒙地卡羅直方圖，含文獻質量參考線與正負一倍標準差區間"></canvas>
+          </div>
+          <figcaption>
+            <span class="fig-id">Fig. 4</span>質量估算的抽樣分布（N = 2000）。墨綠實線為文獻總質量，藍色虛線為抽樣平均值，淺藍帶為平均值 ±1σ。因為 M ∝ a³，上側的漲落比下側大，分布略微右偏。
+          </figcaption>
+        </figure>
+
+        <figure style="margin-top:26px">
+          <div class="fig-box">
+            <canvas id="sensCanvas" width="760" height="380" role="img" aria-label="相對質量誤差對半長軸與週期誤差的敏感度曲線，顯示三倍與二倍的放大比例"></canvas>
+          </div>
+          <figcaption>
+            <span class="fig-id">Fig. 5</span>敏感度比較。藍線只擾動 a（斜率 3）、磚紅線只擾動 P（斜率 2），黑線為兩者同時以相同比例擾動（斜率 √13）。圓點為 N = 2000 的蒙地卡羅結果，實線為一階公式 3σ<sub>a</sub> 與 2σ<sub>P</sub>；在 8 % 以內，兩者差異小於 3 %。
+          </figcaption>
+        </figure>
+
+        <div class="callout" style="margin-top:24px">
+          <b>a 的三次方放大效應。</b>對 M = 4π²a³/(GP²) 取對數微分，得到 ΔM/M ≈ 3Δa/a + 2ΔP/P。半長軸的相對誤差被放大三倍，週期被放大兩倍；若 σ<sub>a</sub> = σ<sub>P</sub> = 3 %，則 σ<sub>M</sub>/M ≈ √(9·9 + 4·9) % ≈ 10.8 %。換句話說，<em>a</em> 量測只要偏 1 %，質量就會偏 3 %，這也是目視雙星質量誤差的主要來源。
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================================
+     04 觀測與理論質量對照表
+     ====================================================================== -->
+<section id="catalog">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-num">04</div>
+      <div>
+        <h2>SIMBAD 雙星觀測與理論質量對照</h2>
+        <p class="sec-sub">五組目視雙星：以文獻的 P、a 反推總質量，再與文獻質量比較</p>
+      </div>
+    </div>
+
+    <p class="lead" style="margin-bottom:20px">
+      下表由 <span class="mono">python/error_analysis.py</span> 產生。半長軸若文獻以角秒給出，以 a[AU] = a[″] / π[mas] × 1000 換算；理論質量以 M<sub>1</sub>+M<sub>2</sub> = 4π²a³/(GP²) 計算，差異 =（理論 − 文獻）/ 文獻。點擊任一列，會把該系統的質量、半長軸、偏心率與傾角載入上方的模擬器。
+    </p>
+
+    <div class="table-wrap">
+      <table id="binTable">
+        <caption>表 1　五組目視雙星的軌道參數與質量對照（資料來源見頁尾註 1–5）</caption>
+        <thead>
+          <tr>
+            <th scope="col">系統</th>
+            <th scope="col">SIMBAD</th>
+            <th scope="col">P (yr)</th>
+            <th scope="col">a (AU)</th>
+            <th scope="col">e</th>
+            <th scope="col">i (°)</th>
+            <th scope="col">M₁+M₂ 文獻</th>
+            <th scope="col">M₁+M₂ 理論</th>
+            <th scope="col">差異</th>
+          </tr>
+        </thead>
+        <tbody id="binTableBody">
+          <tr><td colspan="9" class="note">載入資料中…</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid-2" style="margin-top:24px">
+      <div>
+        <p class="note">
+          <b>整體結果。</b>五組系統的理論質量與文獻質量平均相差 <span id="tableMeanDiff">—</span>。前四組的差異都在 0.02 % 以內，因為它們的文獻質量本來就是由同一組軌道解與視差推得；這其實是一個「循環檢驗」，只能確認公式與單位換算沒有算錯，不能獨立驗證公式。真正有訊息的是不一致的那一組。
+        </p>
+        <p class="note" style="margin-top:10px">
+          <b>室女座 γ（Porrima）。</b>它的差異為 <span id="tableMaxDiff">—</span>，是五組中唯一明顯偏離的系統。γ Vir 的偏心率高達 0.88、傾角 150°，近星點分離只有約 5 AU，1990 至 2010 年間兩星的角距小於 1″，軌道解對視差與觀測系統誤差非常敏感；而質量對 a 是三次方依賴，視差若偏 3 %，質量就偏約 9 %。這組資料正好說明：公式沒錯，輸入參數才是誤差來源。
+        </p>
+      </div>
+      <div class="check">
+        <div><b>換算與單位</b></div>
+        <dl>
+          <dt>萬有引力常數 G</dt><dd>6.67430×10⁻¹¹ m³ kg⁻¹ s⁻²</dd>
+          <dt>天文單位 1 AU</dt><dd>1.495978707×10¹¹ m</dd>
+          <dt>太陽質量 M☉</dt><dd>1.98847×10³⁰ kg</dd>
+          <dt>模擬單位</dt><dd>AU・yr・M☉，G = 4π²</dd>
+          <dt>週期換算</dt><dd>1 yr = 365.25 d</dd>
+        </dl>
+        <p class="note" style="margin-top:10px">表中數值保留至小數第三位；差異百分比以文獻值為分母。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================================
+     05 Python 原始碼
+     ====================================================================== -->
+<section id="code">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-num">05</div>
+      <div>
+        <h2>Python 原始碼對照</h2>
+        <p class="sec-sub">網頁上的每一個數字，都可以在這兩個腳本裡找到對應的計算</p>
+      </div>
+    </div>
+
+    <p class="lead" style="margin-bottom:20px">
+      兩個腳本可獨立執行，輸出合併寫入 <span class="mono">data/simulation_results.json</span>，前端再讀取此檔進行交叉檢查。下列程式碼由伺服器直接讀取專案中的原始檔案，不是另外抄寫的版本。
+    </p>
+
+    <details class="code" open>
+      <summary>
+        <span>python/orbit_sim.py</span>
+        <span class="meta" id="metaOrbit">讀取中…</span>
+      </summary>
+      <div class="code-body">
+        <pre id="codeOrbit"><code>載入中…</code></pre>
+      </div>
+    </details>
+
+    <details class="code">
+      <summary>
+        <span>python/error_analysis.py</span>
+        <span class="meta" id="metaError">讀取中…</span>
+      </summary>
+      <div class="code-body">
+        <pre id="codeError"><code>載入中…</code></pre>
+      </div>
+    </details>
+
+    <div class="grid-2" style="margin-top:22px">
+      <div>
+        <h3>重現步驟</h3>
+        <pre style="border:1px solid var(--rule);font-size:12.5px"><code>python3 -m venv .venv
+./.venv/bin/pip install numpy pandas scipy
+./.venv/bin/python python/orbit_sim.py
+./.venv/bin/python python/error_analysis.py
+python3 -m http.server 8000</code></pre>
+        <p class="note" style="margin-top:8px">執行順序不拘：兩個腳本都只更新 JSON 中各自的鍵，不會覆寫對方。</p>
+      </div>
+      <div class="check">
+        <div><b>本次執行摘要</b></div>
+        <dl id="runSummary">
+          <dt>Python</dt><dd>—</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <h3>資料來源</h3>
+    <ol class="refs">
+      <li>Bond, H. E. et al. (2017). The Sirius system and its astrophysical puzzles: Hubble Space Telescope and ground-based astrometry. <i>ApJ</i> 840, 70；參數經 SIMBAD（alf CMa）核對。</li>
+      <li>Akeson, R. L. et al. (2021). Precision millimeter astrometry of the α Centauri AB system. <i>AJ</i> 162, 14；視差取自 Gaia DR3；SIMBAD alf Cen。</li>
+      <li>Giovinazzi, M. R. et al. (2025). The NEID Earth Twin Survey. II. Dynamical Masses in Seven High-acceleration Star Systems. <i>AJ</i> 170, 52；Gaia DR3 視差；SIMBAD 61 Cyg。</li>
+      <li>Li, Y. et al. (2026). A Century of Radial-velocity and Astrometric Monitoring of 70 Oph AB: New PFS Data and Constraints on Possible Planetary Companions. <i>ApJ</i> 1009, 199；Gaia DR3 視差；SIMBAD V2391 Oph。</li>
+      <li>Mason, B. D. et al. (2021). Speckle Interferometry at the U.S. Naval Observatory. XXIV. <i>AJ</i> 162, 53（γ Vir）；Hipparcos 視差；SIMBAD gam Vir。</li>
+      <li>SIMBAD Astronomical Database, CDS, Strasbourg：<span class="mono">simbad.cfa.harvard.edu</span>（2026 年 12 月查詢）。</li>
+      <li>視差取自 Gaia DR3（室女座 γ 為 Hipparcos）；軌道元素與質量一律採用上列文獻的原始值，未經額外調整或平均。</li>
+    </ol>
+
+    <div class="colophon">
+      <span>新竹縣立竹北高級中等學校　115 學年度校內科學展覽會　物理科</span>
+      <span>組員：廖品芊、林楚淼、劉宥德</span>
+      <span>數值結果由 <span class="mono">python/</span> 腳本產生</span>
+    </div>
+  </div>
+</footer>
+
+<script src="js/physics.js"></script>
+<script src="js/charts.js"></script>
+</body>
+</html>
