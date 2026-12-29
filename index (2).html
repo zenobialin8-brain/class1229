@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Project Board｜專案管理看板</title>
+<style>
+:root{--bg:#f4f5f7;--panel:#fff;--ink:#202532;--muted:#778091;--line:#e7e9ee;--accent:#5367d9;--shadow:0 8px 24px rgba(28,36,58,.06)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"Noto Sans TC",Arial,sans-serif}
+header{padding:28px 4vw 20px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.eyebrow{font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:800}.heading h1{margin:5px 0;font-size:clamp(25px,4vw,36px);letter-spacing:-1px}.heading p{margin:0;color:var(--muted);font-size:13px}
+button{border:0;cursor:pointer;font:inherit}.primary{background:var(--accent);color:white;padding:11px 17px;border-radius:10px;font-weight:700;box-shadow:0 5px 14px #5367d933}.primary:hover{filter:brightness(.95)}
+main{padding:0 4vw 45px}.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0 20px}.toolbar input,.toolbar select{background:white;border:1px solid var(--line);border-radius:9px;padding:10px 12px;color:var(--ink);outline:none}.toolbar input{min-width:220px;flex:1}.stats{display:flex;gap:8px;margin-left:auto}.stat{background:white;border:1px solid var(--line);padding:8px 12px;border-radius:9px;font-size:12px;color:var(--muted)}.stat b{color:var(--ink);font-size:15px;margin-right:5px}
+.board{display:grid;grid-template-columns:repeat(4,minmax(230px,1fr));gap:14px;align-items:start;overflow-x:auto;padding-bottom:12px}.column{background:#eceef3;border-radius:14px;padding:12px;min-height:300px}.colhead{display:flex;align-items:center;justify-content:space-between;padding:4px 3px 13px;font-weight:800;font-size:14px}.coltitle{display:flex;align-items:center;gap:8px}.dot{width:8px;height:8px;border-radius:50%;background:#9aa2b1}.column:nth-child(2) .dot{background:#e6a23c}.column:nth-child(3) .dot{background:#6879df}.column:nth-child(4) .dot{background:#43a77b}.count{font-size:11px;color:var(--muted);background:#fff;padding:3px 8px;border-radius:20px}.cards{display:flex;flex-direction:column;gap:10px;min-height:230px}.task{background:white;border:1px solid #e9eaf0;border-radius:11px;padding:13px;box-shadow:0 3px 10px rgba(25,35,60,.035)}.tasktop{display:flex;justify-content:space-between;gap:8px;align-items:start}.tag{font-size:10px;font-weight:800;padding:4px 7px;border-radius:5px;background:#edf0ff;color:#5367d9}.menu{background:transparent;color:#9aa1ae;font-size:20px;line-height:15px;padding:0 3px}.task h3{font-size:14px;margin:10px 0 6px}.desc{font-size:12px;color:var(--muted);line-height:1.5;margin:0 0 12px;white-space:pre-wrap}.meta{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #f0f1f4;padding-top:10px;font-size:11px;color:var(--muted)}.person{color:#4d5668}.date.late{color:#d45d5d;font-weight:700}.move{display:flex;gap:6px;margin-top:10px}.move select{width:100%;font-size:11px;border:1px solid var(--line);border-radius:7px;padding:6px;color:#596174;background:#fff}.empty{color:#a0a6b2;text-align:center;font-size:12px;padding:35px 8px;border:1px dashed #d4d8e1;border-radius:9px}
+dialog{border:0;border-radius:16px;padding:0;width:min(440px,calc(100% - 28px));box-shadow:0 25px 80px #11182744}dialog::backdrop{background:#17203366;backdrop-filter:blur(3px)}.modal{padding:23px}.modal h2{margin:0 0 18px;font-size:20px}.field{display:flex;flex-direction:column;gap:6px;margin:12px 0}.field label{font-size:12px;font-weight:700;color:#596174}.field input,.field textarea,.field select{border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;font-size:13px;outline-color:var(--accent)}.field textarea{resize:vertical;min-height:65px}.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}.secondary{background:#f0f1f5;color:#596174;padding:10px 14px;border-radius:9px}.danger{background:#fff0f0;color:#c44c4c;padding:10px 14px;border-radius:9px;margin-right:auto}
+footer{text-align:center;color:#9aa1ae;font-size:11px;padding:8px 0 24px}
+@media(max-width:1000px){.board{grid-template-columns:repeat(4,260px)}}@media(max-width:560px){header{padding-top:22px}.stats{width:100%;margin-left:0}.stat{flex:1;text-align:center}.toolbar input{min-width:100%}}
+</style>
+</head>
+<body>
+<header>
+ <div class="heading"><div class="eyebrow">WORKSPACE / PROJECT MANAGEMENT</div><h1>Project Board<span style="color:var(--accent)">.</span></h1><p>把想法拆成任務，讓每個專案都有進度。</p></div>
+ <button class="primary" id="addProject">＋ 新增專案</button>
+</header>
+<main>
+ <div class="toolbar">
+  <input id="search" type="search" placeholder="搜尋任務、負責人或專案…">
+  <select id="projectFilter"><option value="all">所有專案</option></select>
+  <div class="stats"><div class="stat"><b id="total">0</b>項任務</div><div class="stat"><b id="done">0</b>已完成</div></div>
+ </div>
+ <section class="board" id="board"></section>
+</main>
+<footer>PROJECT BOARD · 資料會自動保存在這台裝置的瀏覽器</footer>
+<dialog id="taskDialog">
+ <form class="modal" id="taskForm">
+  <h2 id="dialogTitle">新增任務</h2>
+  <input type="hidden" id="taskId">
+  <div class="field"><label for="taskTitle">任務名稱 *</label><input id="taskTitle" required maxlength="70" placeholder="例如：整理科展研究資料"></div>
+  <div class="field"><label for="taskProject">所屬專案</label><select id="taskProject"></select></div>
+  <div class="field"><label for="taskDesc">任務說明</label><textarea id="taskDesc" placeholder="補充任務內容…"></textarea></div>
+  <div class="field"><label for="taskOwner">負責人</label><input id="taskOwner" placeholder="例如：Nova／小林"></div>
+  <div class="field"><label for="taskDate">截止日期</label><input id="taskDate" type="date"></div>
+  <div class="field"><label for="taskStatus">目前狀態</label><select id="taskStatus"><option>待處理</option><option>進行中</option><option>待確認</option><option>已完成</option></select></div>
+  <div class="actions"><button type="button" class="danger" id="deleteTask" hidden>刪除任務</button><button type="button" class="secondary" id="cancel">取消</button><button class="primary" type="submit">儲存任務</button></div>
+ </form>
+</dialog>
+<dialog id="projectDialog">
+ <form class="modal" id="projectForm">
+  <h2>建立新專案</h2>
+  <div class="field"><label for="projectName">專案名稱 *</label><input id="projectName" required placeholder="例如：校園科展研究"></div>
+  <div class="field"><label for="projectType">專案類型</label><select id="projectType"><option>科展</option><option>學生會</option><option>個人作品</option><option>社團活動</option><option>其他</option></select></div>
+  <div class="actions"><button type="button" class="secondary" id="cancelProject">取消</button><button class="primary" type="submit">建立專案</button></div>
+ </form>
+</dialog>
+<script>
+const statuses=['待處理','進行中','待確認','已完成'];
+const key='project-board-v1';
+let data;
+try{data=JSON.parse(localStorage.getItem(key))}catch(e){}
+if(!data||!Array.isArray(data.projects)||!Array.isArray(data.tasks))data={
+ projects:[{id:'p1',name:'科展研究',type:'科展'},{id:'p2',name:'學生會籌備',type:'學生會'},{id:'p3',name:'個人作品集',type:'個人作品'}],
+ tasks:[
+ {id:'t1',title:'確認研究主題與方向',desc:'整理問題意識、研究動機與預計成果。',project:'p1',owner:'Nova',date:'',status:'進行中'},
+ {id:'t2',title:'蒐集相關文獻',desc:'找出可信的研究資料並建立引用清單。',project:'p1',owner:'組員 A',date:'',status:'待處理'},
+ {id:'t3',title:'整理第一次會議紀錄',desc:'彙整討論結論與後續分工。',project:'p2',owner:'Nova',date:'',status:'待確認'},
+ {id:'t4',title:'建立作品集架構',desc:'規劃作品分類與首頁呈現方式。',project:'p3',owner:'Nova',date:'',status:'已完成'}
+ ]};
+const $=id=>document.getElementById(id);
+const save=()=>localStorage.setItem(key,JSON.stringify(data));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function render(){
+ const filter=$('projectFilter').value, query=$('search').value.trim().toLowerCase();
+ $('projectFilter').innerHTML='<option value="all">所有專案</option>'+data.projects.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
+ $('projectFilter').value=data.projects.some(p=>p.id===filter)?filter:'all';
+ $('taskProject').innerHTML=data.projects.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
+ $('total').textContent=data.tasks.length;$('done').textContent=data.tasks.filter(t=>t.status==='已完成').length;
+ $('board').innerHTML=statuses.map(status=>{
+  const tasks=data.tasks.filter(t=>t.status===status&&(filter==='all'||t.project===filter)).filter(t=>{
+   const p=data.projects.find(x=>x.id===t.project);
+   return !query||[t.title,t.desc,t.owner,p?.name].join(' ').toLowerCase().includes(query);
+  });
+  return `<section class="column"><div class="colhead"><span class="coltitle"><i class="dot"></i>${status}</span><span class="count">${tasks.length}</span></div><div class="cards">${tasks.length?tasks.map(card).join(''):'<div class="empty">目前沒有任務</div>'}</div></section>`;
+ }).join('');
+}
+function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function card(t){
+ const p=data.projects.find(x=>x.id===t.project),late=t.date&&t.date<new Date().toISOString().slice(0,10)&&t.status!=='已完成';
+ return `<article class="task"><div class="tasktop"><span class="tag">${esc(p?.type||'未分類')}</span><button class="menu" title="編輯任務" onclick="editTask('${t.id}')">···</button></div><h3>${esc(t.title)}</h3>${t.desc?`<p class="desc">${esc(t.desc)}</p>`:''}<div class="meta"><span class="person">♙ ${esc(t.owner||'未指派')}</span><span class="date ${late?'late':''}">${t.date?'◷ '+t.date:'未設定日期'}</span></div><div class="move"><select aria-label="移動任務狀態" onchange="moveTask('${t.id}',this.value)">${statuses.map(s=>`<option ${s===t.status?'selected':''}>${s}</option>`).join('')}</select></div></article>`;
+}
+function editTask(id){
+ const t=data.tasks.find(x=>x.id===id);if(!t)return;
+ $('dialogTitle').textContent='編輯任務';$('taskId').value=t.id;$('taskTitle').value=t.title;$('taskProject').value=t.project;$('taskDesc').value=t.desc||'';$('taskOwner').value=t.owner||'';$('taskDate').value=t.date||'';$('taskStatus').value=t.status;$('deleteTask').hidden=false;$('taskDialog').showModal();
+}
+function moveTask(id,status){const t=data.tasks.find(x=>x.id===id);if(t){t.status=status;save();render();}}
+$('addProject').onclick=()=>$('projectDialog').showModal();
+$('cancelProject').onclick=()=>$('projectDialog').close();
+$('projectForm').onsubmit=e=>{e.preventDefault();data.projects.push({id:uid(),name:$('projectName').value.trim(),type:$('projectType').value});save();$('projectForm').reset();$('projectDialog').close();render();};
+$('taskForm').onsubmit=e=>{e.preventDefault();const id=$('taskId').value;const t={id:id||uid(),title:$('taskTitle').value.trim(),project:$('taskProject').value,desc:$('taskDesc').value.trim(),owner:$('taskOwner').value.trim(),date:$('taskDate').value,status:$('taskStatus').value};if(id){const i=data.tasks.findIndex(x=>x.id===id);data.tasks[i]=t;}else data.tasks.push(t);save();$('taskDialog').close();render();};
+$('cancel').onclick=()=>$('taskDialog').close();
+$('deleteTask').onclick=()=>{const id=$('taskId').value;if(confirm('確定刪除此任務？')){data.tasks=data.tasks.filter(t=>t.id!==id);save();$('taskDialog').close();render();}};
+$('search').addEventListener('input',render);$('projectFilter').addEventListener('change',render);
+render();
+</script>
+</body>
+</html>
